@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+# local settings, data, weights and run outputs
+/configs/paths.yaml
+/configs/paths.*.yaml
+!/configs/paths.example.yaml
+/data/
+/models/
+/checkpoints/
+/outputs/

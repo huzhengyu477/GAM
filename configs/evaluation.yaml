@@ -1,0 +1,14 @@
+datasets:
+  activitynet: single
+  qvhighlights: single
+  longvale: single
+  coin: single
+  procobject: split_single_multi
+  omtg_bench: multi
+  soccer: multi
+  st_evidence_gen: multi
+  eg_vqa: multi
+presence_threshold: 0.2
+nms_threshold: 0.5
+max_candidates: 10
+postprocessor: original

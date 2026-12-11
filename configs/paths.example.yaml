@@ -1,0 +1,11 @@
+# Copy to configs/paths.yaml and edit.  A relative path is resolved against this folder (configs/).
+
+# Base model folder (Qwen/Qwen3.5-0.8B): config.json, model.safetensors-*, tokenizer and processor files.
+pretrained_model: ../models/Qwen3.5-0.8B
+
+# Data folder: annotations/, mappings/, objects/ and videos/ of the released datasets.
+# The training set and the evaluation sets can be downloaded into the same folder (scripts/download.py).
+data_root: ../data
+
+# Manifests (<output_root>/manifests/<name>) and run folders (<output_root>/<name>) are written here.
+output_root: ../outputs
