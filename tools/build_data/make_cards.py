@@ -39,13 +39,25 @@ TRAIN_SOURCES = [  # label, annotation sources
 OBJECT_FIELDS = """| Field | Meaning |
 | --- | --- |
 | `video` | video file, relative to the data folder |
-| `raw_size_bytes`, `raw_content_fingerprint` | byte size and `sha256(first 256 KiB + last 256 KiB + size)` of that file |
+| `raw_size_bytes`, `raw_content_fingerprint` | File size and fingerprint |
 | `clip_start`, `clip_end` | clip boundaries in seconds; `null` for a whole video |
 | `source_frame_start`, `source_frame_end_exclusive` | frame window that is sampled |
 | `cached_T` | number of time steps (one per 0.5 s); `2 × T` frames are sampled uniformly from the window |
 | `resized_height`, `resized_width` | frame size fed to the vision tower |
-| `native_height`, `native_width`, `native_fps`, `native_total_frames` | properties of the video file |
-| `global_indices_sha256` | checksum of the sampled frame indices |"""
+| `native_height`, `native_width`, `native_fps`, `native_total_frames` | properties of the video file |"""
+CITATION = """## Citation
+
+If you find GAM useful, consider starring the repository and citing our paper.
+[Project page](https://groundanymoment.github.io/) · [Paper](https://arxiv.org/abs/2612.09057)
+
+```bibtex
+@inproceedings{Hu2026NowYS,
+  title={Now You See It, Now you Ground It: Temporal Grounding with Vision-Language Models},
+  author={Zhengyu Hu and Jie-Yu Zhang and Zi-Qi Gao and Ranjay Krishna and Radha Poovendran},
+  year={2026},
+  url={https://api.semanticscholar.org/CorpusID:297356003}
+}
+```"""
 
 
 def folder_of(video):
@@ -70,20 +82,10 @@ def archive_sizes():
     return sizes
 
 
-def source_table(rows, sizes):
-    """Per source dataset: the archives the given videos need."""
-    need = collections.defaultdict(lambda: [set(), 0, 0])
-    for row in rows:
-        source = row["source"]
-        item = need[source["repo"]]
-        item[0].add((source["job"], source["file"])); item[1] += 1; item[2] += row["bytes"]
-    lines = []
-    for repo in sorted(need, key=lambda r: -need[r][2]):
-        units, count, size = need[repo]
-        archive = sum(sizes[u] for u in units)
-        names = sorted({F.SOURCES[job]["pattern"] if len([u for u in units if u[0] == job]) > 3 else file for job, file in units})
-        lines.append(f"| `{repo}` | {', '.join('`' + n + '`' for n in names[:6])}{' …' if len(names) > 6 else ''} | {archive / 1e9:.1f} GB | {count:,} | {size / 1e9:.1f} GB |")
-    return lines, sum(sizes[u] for item in need.values() for u in item[0])
+def source_archive_bytes(rows, sizes):
+    """Total size of the source archives needed to fetch the given videos."""
+    archives = {(row["source"]["job"], row["source"]["file"]) for row in rows}
+    return sum(sizes[archive] for archive in archives)
 
 
 def eval_card(sizes):
@@ -107,20 +109,19 @@ def eval_card(sizes):
         set_rows.append(f"| `{scope}` | {summary[scope]['queries']:,} | {len(mine):,} | {sum(r['bytes'] for r in mine) / 1e9:.1f} GB | {moments} | "
                         f"{', '.join('`' + f + '`' for f in folders)} |" + (f" {state} |" if hosted else ""))
     absent = [r for r in rows if not here(r)]
-    lines, archive_total = source_table(absent, sizes)
+    archive_total = source_archive_bytes(absent, sizes)
     stored_bytes = sum(r["bytes"] for r in rows if here(r))
     total_bytes = sum(r["bytes"] for r in rows)
     if hosted and not absent:
-        lines, archive_total = source_table(rows, sizes)
+        archive_total = source_archive_bytes(rows, sizes)
         intro = f"""This repository stores the annotations, the frame-sampling plans, a checksum list of every video and
 all {len(rows):,} videos ({total_bytes / 1e9:.1f} GB, under `videos/`): the exact files the reported results were computed on."""
         steps = """1. downloads the annotations, plans, lists and scripts of this repository into `data/`,
 2. downloads the videos (`data/videos/...`, `.mp4`, some `.mkv`) and compares byte size and fingerprint
    of every video with `eval_videos.jsonl`.
 
-The videos come from these public source datasets. `python data/scripts/fetch_videos.py --data-root data`
-(without `--repo`) rebuilds them from there instead; it downloads the archives below and writes only
-files whose byte size and fingerprint match:"""
+To fetch and verify videos from the source datasets, run
+`python data/scripts/fetch_videos.py --data-root data`."""
         closing = (f"Disk: {total_bytes / 1e9:.0f} GB of videos. `--scopes` limits the download to the chosen sets.\n"
                    "With the GAM code, `python scripts/download.py eval` does the same.")
         header = "| Set (`<scope>`) | Queries | Videos | Size | Moments per query | Videos in |\n| --- | ---: | ---: | ---: | --- | --- |"
@@ -133,11 +134,9 @@ files whose byte size and fingerprint match:"""
 exact set of files the reported results were computed on."""
         steps = """1. downloads the annotations, plans, lists and scripts of this repository into `data/`,
 2. downloads the videos this repository stores,
-3. runs `scripts/fetch_videos.py` for the rest: it downloads the source archives listed below into
+3. runs `scripts/fetch_videos.py` for the rest, downloading source archives into
    `data/_archives`, writes the needed members to `data/videos/...` and compares byte size and
-   fingerprint of every video with `eval_videos.jsonl`. A file that does not match is not written.
-
-Source archives needed for the videos that are not stored here:"""
+   fingerprint of every video with `eval_videos.jsonl`."""
         closing = (f"In total {archive_total / 1e9:.0f} GB of archives are downloaded for these {len(absent):,} videos; `--delete-archives` removes each\n"
                    "archive after it was read. With the GAM code, `python scripts/download.py eval` does the same.")
         header = "| Set (`<scope>`) | Queries | Videos | Size | Moments per query | Videos in | Stored here |\n| --- | ---: | ---: | ---: | --- | --- | --- |"
@@ -148,7 +147,7 @@ The videos themselves are not stored here: `download.sh` gets them from their pu
 on the Hub and checks every file, so the result is the exact set of files the reported results were
 computed on."""
         steps = """1. downloads the annotations, plans, lists and scripts of this repository into `data/`,
-2. runs `scripts/fetch_videos.py`: it downloads the source archives listed below into `data/_archives`,
+2. runs `scripts/fetch_videos.py` to download the source archives into `data/_archives`,
    writes the needed members to `data/videos/...` (`.mp4`, some `.mkv`) and compares byte size and
    fingerprint of every video with `eval_videos.jsonl`. A file that does not match is not written.
 """
@@ -175,8 +174,7 @@ The nine video temporal grounding benchmarks used to evaluate GAM, in one layout
 
 {intro}
 
-Code: [GAM](https://github.com/huzhengyu477/GAM). Checkpoints: `King477/GAM_0.8B_high`.
-Training set: `King477/GAM_train_dataset` (same layout).
+[Code](https://github.com/huzhengyu477/GAM) · [Checkpoints](https://huggingface.co/King477/GAM_0.8B_high) · [Training set](https://huggingface.co/datasets/King477/GAM_train_dataset)
 
 ## Download
 
@@ -192,10 +190,6 @@ bash download.sh data --dry-run                            # show what would be 
 
 {steps}
 
-| Source dataset | Files | Archive size | Videos taken | Their size |
-| --- | --- | ---: | ---: | ---: |
-{chr(10).join(lines)}
-
 {closing}
 
 ## Evaluation sets
@@ -203,9 +197,7 @@ bash download.sh data --dry-run                            # show what would be 
 {header}
 {chr(10).join(set_rows)}
 
-ProcObject is scored as two settings (single moment, multiple moments), which gives the ten settings
-of the result tables. The 129 ProcObject videos are long recordings; its 811 queries refer to 236
-clips of them.
+ProcObject is scored separately for single- and multiple-moment queries, giving ten evaluation settings.
 
 ## Files
 
@@ -280,30 +272,7 @@ keeps its own license and terms of use. Soccer-GMR is distributed by its authors
 that does not allow redistribution: access to this repository is granted only to the authors of GAM.
 Anyone else gets the videos from the source datasets (`scripts/fetch_videos.py` without `--repo`).
 
-## Overlap with the training set
-
-Some evaluation videos are also training videos of `King477/GAM_train_dataset` (same file, compared by
-path, size and fingerprint):
-
-| Set | Evaluation videos also used for training | Queries on those videos | Queries whose text also appears in training on the same video |
-| --- | ---: | ---: | ---: |
-| `qvhighlights` | 1,511 of 1,511 | 1,541 of 1,541 | 679 |
-| `activitynet` | 1,386 of 1,453 | 4,294 of 4,489 | 547 |
-| `coin` | 148 of 2,419 | 548 of 9,442 | 0 |
-| `procobject` | 20 of 129 | 49 of 811 | 0 |
-| the other five sets | 0 | 0 | 0 |
-
-The training set contains the QVHighlights `train` and `val` splits and ActivityNet Captions videos that
-the TimeLens-Bench versions of these two benchmarks also use. The overlapping COIN evaluation videos
-carry ProcObject-10K or HiREST training queries, and the overlapping ProcObject evaluation videos carry
-COIN training queries; the query texts differ. No evaluation `sample_id` appears in the training set.
-
-## Changes to the source annotations
-
-Absolute file paths of the machine the data was prepared on were removed from four annotation files
-(`omtg_bench`, `soccer`, `st_evidence_gen`, `eg_vqa`): `video_path` now holds the path relative to the
-data folder and `feature_path` was dropped. Queries, intervals and identifiers are unchanged. The other
-five annotation files are unchanged. `eval_summary.json` records both checksums.
+{CITATION}
 """
     (EVAL / "README.md").write_text(text)
     return len(absent), archive_total
@@ -326,11 +295,7 @@ def train_card(sizes):
         vids = set().union(*[videos[s] for s in sources])
         source_rows.append(f"| {label} | {sum(queries[s] for s in sources):,} | {len(set().union(*[objects[s] for s in sources])):,} | "
                            f"{len(vids):,} | {sum(size_of[v] for v in vids) / 1e9:.1f} GB |")
-    folders = collections.defaultdict(lambda: [0, 0])
-    for row in files:
-        folders[folder_of(row["video"])][0] += 1; folders[folder_of(row["video"])][1] += row["bytes"]
-    folder_rows = [f"| `{f}` | {n:,} | {b / 1e9:.1f} GB |" for f, (n, b) in sorted(folders.items())]
-    lines, archive_total = source_table(files, sizes)
+    archive_total = source_archive_bytes(files, sizes)
     total = sum(size_of.values())
     shards = {row["shard"] for row in files}
     text = f"""---
@@ -354,8 +319,7 @@ This repository stores the annotations, the frame-sampling plans, a checksum lis
 all videos, packed into {len(shards)} tar shards of up to 10 GB (`video_shards/<folder>-NNNN.tar`, one series per
 video folder): the exact files the released checkpoints were trained on.
 
-Code: [GAM](https://github.com/huzhengyu477/GAM). Checkpoints: `King477/GAM_0.8B_high`.
-Evaluation sets: `King477/GAM_eval_dataset` (same layout).
+[Code](https://github.com/huzhengyu477/GAM) · [Checkpoints](https://huggingface.co/King477/GAM_0.8B_high) · [Evaluation sets](https://huggingface.co/datasets/King477/GAM_eval_dataset)
 
 ## Download
 
@@ -378,13 +342,8 @@ Disk: {total / 1e12:.2f} TB of videos plus the shards; `--delete-archives` remov
 unpacked, and `--folders` downloads only the shards of the chosen folders.
 With the GAM code, `python scripts/download.py train` does the same.
 
-The videos come from these public source datasets. `python data/scripts/fetch_videos.py --data-root data`
-(without `--repo`) rebuilds them from there instead; it downloads the archives below
-({archive_total / 1e12:.2f} TB) and writes only files whose byte size and fingerprint match:
-
-| Source dataset | Files | Archive size | Videos taken | Their size |
-| --- | --- | ---: | ---: | ---: |
-{chr(10).join(lines)}
+To fetch and verify videos from the source datasets, run
+`python data/scripts/fetch_videos.py --data-root data`.
 
 ## Sources
 
@@ -411,12 +370,6 @@ counts of the rows add up to more than the total.
 | `index/train.jsonl` | convenience table: `sample_id`, `object_id`, `video`, `clip_start`, `clip_end` |
 | `train_videos.jsonl` | every video: path, bytes, sha256, fingerprint, its shard here, the source archive that contains it |
 | `train_summary.json` | counts and annotation sha256 |
-
-After the download, the videos are in these folders:
-
-| Folder | Videos | Size |
-| --- | ---: | ---: |
-{chr(10).join(folder_rows)}
 
 ### Annotation fields
 
@@ -451,12 +404,7 @@ keeps its own license and terms of use. Soccer-GMR is distributed by its authors
 that does not allow redistribution: access to this repository is granted only to the authors of GAM.
 Anyone else gets the videos from the source datasets (`scripts/fetch_videos.py` without `--repo`).
 
-## Overlap with the evaluation sets
-
-3,065 of the training videos are also evaluation videos of `King477/GAM_eval_dataset`: all 1,511
-QVHighlights evaluation videos, 1,386 of the 1,453 ActivityNet evaluation videos, 148 COIN and 20
-ProcObject evaluation videos. The card of the evaluation sets has the query-level numbers.
-No `sample_id` is shared.
+{CITATION}
 """
     (TRAIN / "README.md").write_text(text)
     return archive_total

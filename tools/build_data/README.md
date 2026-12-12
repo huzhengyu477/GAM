@@ -1,10 +1,8 @@
 # How the GAM datasets were built
 
-These are the scripts that produced the three Hub repositories (`King477/GAM_eval_dataset`,
-`King477/GAM_train_dataset`, `King477/GAM_0.8B_high`) from the original training package. They are kept
-as a record and to rebuild the release; **using GAM does not need them**: `scripts/download.py` (or the
-`download.sh` of each dataset repository) gives a data folder that `scripts/evaluate.py` and
-`scripts/train.py` use directly.
+These scripts build the two datasets and upload the GAM checkpoints. For training and evaluation,
+download the release with [`scripts/download.py`](../../scripts/download.py).
+[Training data](https://huggingface.co/datasets/King477/GAM_train_dataset) · [Evaluation data](https://huggingface.co/datasets/King477/GAM_eval_dataset) · [Model](https://huggingface.co/King477/GAM_0.8B_high)
 
 They expect the working folder of the original build (set `GAM_BUILD_ROOT`, default: the current folder):
 
@@ -31,7 +29,7 @@ Hub access: `HF_TOKEN` or `hf auth login`; `HF_TOKEN_SOCCER` for a token that ca
 | 7 | `make_cards.py` | writes the two data cards (`README.md`) from the staged metadata |
 | 8 | `commit_metadata.py eval`, `commit_metadata.py train` | commits everything except the videos in one commit per repository |
 | 9 | `finish_upload.py release/GAM_eval_dataset King477/GAM_eval_dataset` | commits the evaluation videos (single files) in one commit |
-| 10 | `upload_checkpoints.py` | uploads the checkpoints, run records and model card |
+| 10 | `upload_checkpoints.py` | uploads the checkpoints and run records to the model repository |
 | check | `compare_predictions.py` | compares the per-query predictions of two evaluation runs (used to confirm that the released code and data reproduce the original predictions byte for byte) |
 
 `tools/fetch_videos.py` (also in each dataset repository as `scripts/fetch_videos.py`) is the reverse

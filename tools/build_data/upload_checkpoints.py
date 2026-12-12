@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Upload the three epoch checkpoints and their run records to the Hub (dataset repo).
+"""Upload the three epoch checkpoints and their run records to a Hub model repository.
 
     python upload_checkpoints.py [--repo King477/GAM_0.8B_high] [--token-file FILE]
 """
@@ -22,14 +22,14 @@ def main():
     parser.add_argument("--token-file", help="file with a Hub token (default: HF_TOKEN or the login)")
     args = parser.parse_args()
     api = HfApi(token=Path(args.token_file).read_text().strip() if args.token_file else None)
-    present = {s.rfilename: s.size for s in api.repo_info(args.repo, repo_type="dataset", files_metadata=True).siblings}
+    present = {s.rfilename: s.size for s in api.model_info(args.repo, files_metadata=True).siblings}
     for name in FILES:
         path = SRC / name
         if present.get(name) == path.stat().st_size:
             print(time.strftime("%H:%M:%S"), "already on the Hub:", name, flush=True)
             continue
         started = time.time()
-        api.upload_file(path_or_fileobj=str(path), path_in_repo=name, repo_id=args.repo, repo_type="dataset",
+        api.upload_file(path_or_fileobj=str(path), path_in_repo=name, repo_id=args.repo, repo_type="model",
                         commit_message=f"Add {name}")
         size = path.stat().st_size
         print(time.strftime("%H:%M:%S"), f"uploaded {name}: {size / 1e9:.2f} GB in {time.time() - started:.0f} s "

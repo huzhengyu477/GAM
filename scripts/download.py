@@ -60,7 +60,7 @@ def main():
     if args.what == "checkpoints":
         target = Path(args.checkpoint_dir)
         files = [f"checkpoint_epoch{epoch}.pt" for epoch in args.epochs] + ["training_config.json", "README.md"]
-        snapshot_download(CHECKPOINTS, repo_type="dataset", local_dir=str(target), allow_patterns=files)
+        snapshot_download(CHECKPOINTS, repo_type="model", local_dir=str(target), allow_patterns=files)
         log("checkpoints:", target)
         return 0
     paths = load_paths(args.paths)
