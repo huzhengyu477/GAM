@@ -1,10 +1,33 @@
-# Ground Any Moment (GAM)
+<h1 align="center">Ground Any Moment (GAM)</h1>
 
-[arXiv](https://arxiv.org/abs/2612.09057) · [Project page](https://groundanymoment.github.io/) · [Hugging Face model](https://huggingface.co/King477/GAM_0.8B_high) · [Training data](https://huggingface.co/datasets/King477/GAM_train_dataset) · [Evaluation data](https://huggingface.co/datasets/King477/GAM_eval_dataset)
+<p align="center"><strong>Now You See It, Now You Ground It: Temporal Grounding with Vision–Language Models</strong></p>
 
-GAM locates the moments in a video that match a text query. Video tokens, text tokens, and learnable moment slots share one pretrained backbone. The released GAM-High 0.8B checkpoints use [Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B).
+<p align="center">
+  <a href="https://huzhengyu477.github.io/">Zhengyu&nbsp;Hu</a>,
+  <a href="https://jieyuz2.github.io/">Jieyu&nbsp;Zhang</a><sup>†</sup>,
+  <a href="https://uwgzq.github.io/">Ziqi&nbsp;Gao</a>,
+  <a href="https://ranjaykrishna.com/index.html">Ranjay&nbsp;Krishna</a>,
+  <a href="https://scholar.google.com/citations?hl=en&amp;user=EEoNZ7NbVzMC&amp;view_op=list_works&amp;sortby=pubdate">Radha&nbsp;Poovendran</a>
+  <br>
+  University of Washington &nbsp; <sup>†</sup>Project leader
+</p>
 
-![GAM architecture showing how video, text, and moment slots produce time intervals and confidence scores](docs/figures/framework.webp)
+<p align="center">
+  <a href="https://arxiv.org/abs/2612.09057"><img src="https://img.shields.io/badge/arXiv-2612.09057-b31b1b?logo=arxiv&amp;logoColor=white" alt="arXiv paper"></a>
+  <a href="https://groundanymoment.github.io/"><img src="https://img.shields.io/badge/Project%20page-0969da?logo=googlechrome&amp;logoColor=white" alt="Project page"></a>
+  <a href="https://huggingface.co/King477/GAM_0.8B_high"><img src="https://img.shields.io/badge/Model-ffcc4d?logo=huggingface&amp;logoColor=black" alt="Hugging Face model"></a>
+  <a href="https://huggingface.co/datasets/King477/GAM_train_dataset"><img src="https://img.shields.io/badge/Training%20data-ffcc4d?logo=huggingface&amp;logoColor=black" alt="Hugging Face training data"></a>
+  <a href="https://huggingface.co/datasets/King477/GAM_eval_dataset"><img src="https://img.shields.io/badge/Evaluation%20data-ffcc4d?logo=huggingface&amp;logoColor=black" alt="Hugging Face evaluation data"></a>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/figures/grounding-overview-mobile.gif">
+    <img src="docs/figures/grounding-overview.gif" width="100%" alt="GAM predicts start and end times, scores each interval, and marks one or more matches along the full video timeline.">
+  </picture>
+</p>
+
+GAM locates the moments in a video that match a text query. The released GAM-High 0.8B checkpoints use Qwen3.5-0.8B. [Base model](https://huggingface.co/Qwen/Qwen3.5-0.8B)
 
 ## Results
 
@@ -25,6 +48,17 @@ The paper compares mean mIoU and R1@0.5 against model size and inference TFLOPs 
 ![Paper results comparing mIoU and R1 at IoU 0.5 by inference TFLOPs per query](docs/figures/flops-performance.webp)
 
 [More figures and results](https://groundanymoment.github.io/#efficiency)
+
+## How GAM works
+
+Video tokens, text tokens, and learnable moment slots share one pretrained backbone. Start and end scores locate each interval, and membership scores within the interval determine its confidence. [Architecture diagram](docs/figures/framework.webp)
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/figures/matrix-scoring-mobile.gif">
+    <img src="docs/figures/matrix-scoring.gif" width="100%" alt="An animated slot–frame dot product shows how GAM trains its scores and decodes an interval at inference time.">
+  </picture>
+</p>
 
 ## Setup
 
