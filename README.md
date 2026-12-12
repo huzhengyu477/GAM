@@ -33,7 +33,6 @@ Given a video and a text query, GAM finds the matching time intervals and assign
 | GAM-High 0.8B checkpoints | [King477/GAM_0.8B_high](https://huggingface.co/King477/GAM_0.8B_high) |
 | Evaluation dataset | [King477/GAM_eval_dataset](https://huggingface.co/datasets/King477/GAM_eval_dataset) |
 | Training dataset | [King477/GAM_train_dataset](https://huggingface.co/datasets/King477/GAM_train_dataset) |
-| Qwen3.5-0.8B base model | [Qwen/Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B) |
 
 ## Results
 
