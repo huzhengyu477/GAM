@@ -54,10 +54,6 @@ The paper compares mean mIoU and R1@0.5 against model size and inference TFLOPs 
 
 [More figures and results](https://groundanymoment.github.io/#efficiency)
 
-## How GAM works
-
-Video tokens, text tokens, and learnable moment slots share one pretrained backbone. Start and end scores locate each interval, and membership scores within the interval determine its confidence. [Architecture diagram](docs/figures/framework.webp)
-
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="docs/figures/matrix-scoring-mobile.gif">
