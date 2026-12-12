@@ -74,6 +74,8 @@ Set `pretrained_model`, `data_root`, and `output_root` in `configs/paths.yaml`.
 
 ## Download
 
+Download the model and evaluation data from Hugging Face. [Base model](https://huggingface.co/Qwen/Qwen3.5-0.8B) · [GAM-High checkpoints](https://huggingface.co/King477/GAM_0.8B_high) · [Evaluation dataset](https://huggingface.co/datasets/King477/GAM_eval_dataset)
+
 Sign in with `hf auth login` or set `HF_TOKEN`. You need access to the private model repository and approval for the gated datasets.
 
 ```bash
@@ -82,15 +84,13 @@ python scripts/download.py checkpoints --epochs 3
 python scripts/download.py eval
 ```
 
-Allow about 140 GB for the evaluation videos. Use `eval --datasets omtg_bench st_evidence_gen` to download selected evaluation sets.
-
-To train, download the training set as well. Allow about 1.19 TB for the videos, plus space for downloaded shards. Use `--delete-archives` to remove each shard after extraction.
+For training, download the training data as well. [Training dataset](https://huggingface.co/datasets/King477/GAM_train_dataset)
 
 ```bash
 python scripts/download.py train
 ```
 
-Use `--folders` to select training video folders or `--dry-run` to preview either dataset download. The dataset cards also document how to download directly from the Hub.
+Use `--datasets` to select evaluation sets, `--folders` to select training video folders, or `--dry-run` to preview a dataset download.
 
 ## Evaluate
 
