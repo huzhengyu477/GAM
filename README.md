@@ -15,9 +15,6 @@
 <p align="center">
   <a href="https://arxiv.org/abs/2612.09057"><img src="https://img.shields.io/badge/arXiv-2612.09057-b31b1b?logo=arxiv&amp;logoColor=white" alt="arXiv paper"></a>
   <a href="https://groundanymoment.github.io/"><img src="https://img.shields.io/badge/Project%20page-0969da?logo=googlechrome&amp;logoColor=white" alt="Project page"></a>
-  <a href="https://huggingface.co/King477/GAM_0.8B_high"><img src="https://img.shields.io/badge/Model-ffcc4d?logo=huggingface&amp;logoColor=black" alt="Hugging Face model"></a>
-  <a href="https://huggingface.co/datasets/King477/GAM_train_dataset"><img src="https://img.shields.io/badge/Training%20data-ffcc4d?logo=huggingface&amp;logoColor=black" alt="Hugging Face training data"></a>
-  <a href="https://huggingface.co/datasets/King477/GAM_eval_dataset"><img src="https://img.shields.io/badge/Evaluation%20data-ffcc4d?logo=huggingface&amp;logoColor=black" alt="Hugging Face evaluation data"></a>
 </p>
 
 <p align="center">
@@ -27,7 +24,16 @@
   </picture>
 </p>
 
-GAM locates the moments in a video that match a text query. The released GAM-High 0.8B checkpoints use Qwen3.5-0.8B. [Base model](https://huggingface.co/Qwen/Qwen3.5-0.8B)
+Given a video and a text query, GAM finds the matching time intervals and assigns each a confidence score.
+
+## Models and datasets
+
+| Resource | Hugging Face | Access |
+| --- | --- | --- |
+| GAM-High 0.8B checkpoints | [King477/GAM_0.8B_high](https://huggingface.co/King477/GAM_0.8B_high) | Private |
+| Evaluation dataset | [King477/GAM_eval_dataset](https://huggingface.co/datasets/King477/GAM_eval_dataset) | Request access |
+| Training dataset | [King477/GAM_train_dataset](https://huggingface.co/datasets/King477/GAM_train_dataset) | Request access |
+| Qwen3.5-0.8B base model | [Qwen/Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B) | Public |
 
 ## Results
 
@@ -74,9 +80,7 @@ Set `pretrained_model`, `data_root`, and `output_root` in `configs/paths.yaml`.
 
 ## Download
 
-Download the model and evaluation data from Hugging Face. [Base model](https://huggingface.co/Qwen/Qwen3.5-0.8B) · [GAM-High checkpoints](https://huggingface.co/King477/GAM_0.8B_high) · [Evaluation dataset](https://huggingface.co/datasets/King477/GAM_eval_dataset)
-
-Sign in with `hf auth login` or set `HF_TOKEN`. You need access to the private model repository and approval for the gated datasets.
+Sign in with `hf auth login` or set `HF_TOKEN` before downloading. [Models and datasets](#models-and-datasets)
 
 ```bash
 python scripts/download.py base-model
@@ -84,7 +88,7 @@ python scripts/download.py checkpoints --epochs 3
 python scripts/download.py eval
 ```
 
-For training, download the training data as well. [Training dataset](https://huggingface.co/datasets/King477/GAM_train_dataset)
+For training, download the training dataset as well.
 
 ```bash
 python scripts/download.py train
