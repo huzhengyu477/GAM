@@ -7,9 +7,12 @@ by the frozen vision tower; no feature cache is used.
   eval        evaluate the saved epoch checkpoints on the evaluation sets of the manifest
   train-eval  both
 
-    python scripts/prepare_data.py --name train --scopes train          # once
-    python scripts/train.py check --manifest train --name any
-    python scripts/train.py train --manifest train --name gam_0p8b --gpus 8 --auto-resume
+    python scripts/train.py check --name any
+    python scripts/train.py train --name gam_0p8b --gpus 8 --auto-resume
+
+The manifest (default name ``train``) is built by scripts/prepare_data.py on first use: it checks every
+video of the data folder and writes the local decode plans to <output_root>/manifests/<manifest>/.
+Rerun scripts/prepare_data.py after adding videos.
 
 The update is always four logical batches of 16 queries (64 queries); fewer GPUs run the same
 update with more steps per GPU.  Outputs go to <output_root>/<name>/: runs/checkpoint_epoch{N}.pt,
@@ -26,8 +29,8 @@ import time
 
 import yaml
 
-from _common import (CODE, CONFIGS, REPO, check_scope, child_env, decode_threads, load_paths, localize_mapping,
-                     manifest_dir, memory_sample, run_child, scope_files, write)
+from _common import (CODE, CONFIGS, EVAL_SCOPES, REPO, check_scope, child_env, decode_threads, load_paths, localize_mapping,
+                     ensure_manifest, manifest_dir, memory_sample, run_child, scope_files, write)
 
 # Tokens (B * (visual + text)) per forward/backward pass by GPU memory in GiB.  The released run used
 # 384,000 on 80 GiB H100 cards (peak 65 GiB).  Confirm with `train --smoke-steps N --smoke-order longest`
@@ -40,7 +43,7 @@ def main():
     parser.add_argument('mode', choices=['check', 'train', 'eval', 'train-eval'])
     parser.add_argument('--paths', default=str(CONFIGS / 'paths.yaml'))
     parser.add_argument('--config', default=str(CONFIGS / 'model.yaml'))
-    parser.add_argument('--manifest', required=True, help='manifest name (scripts/prepare_data.py --name)')
+    parser.add_argument('--manifest', default='train', help='manifest name; built on first use (scripts/prepare_data.py --name)')
     parser.add_argument('--name', required=True, help='experiment folder name under output_root')
     parser.add_argument('--gpus', type=int, help='1, 2, 4 or 8 (default: all visible)')
     parser.add_argument('--datasets', nargs='+', help='evaluation sets (default: every set of the manifest except train)')
@@ -75,7 +78,10 @@ def main():
     if args.smoke_order != 'normal' and not args.smoke_steps:
         parser.error('Stress ordering is only allowed in isolated smoke runs')
     paths = load_paths(args.paths)
-    manifests = manifest_dir(paths, args.manifest)
+    manifests = ensure_manifest(args.paths, paths, args.manifest, ['train'])
+    if args.mode in ('eval', 'train-eval') and (args.datasets or not any(
+            p.name != 'train.objects.jsonl' for p in manifests.glob('*.objects.jsonl'))):
+        ensure_manifest(args.paths, paths, args.manifest, args.datasets or EVAL_SCOPES)
     folder = Path(paths['output_root']) / args.name
     train_ann, train_map, train_objects = scope_files(paths, manifests, 'train')
     available = sorted(p.name[:-len('.objects.jsonl')] for p in manifests.glob('*.objects.jsonl') if p.name != 'train.objects.jsonl')

@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Get the videos of the GAM datasets from the public source datasets on the Hugging Face Hub.
+"""Get the videos of the GAM datasets from the GAM dataset repositories or from their source datasets.
 
 The GAM dataset repositories hold annotations, frame-sampling plans and a list of every video
-(``eval_videos.jsonl`` / ``train_videos.jsonl``: relative path, byte size, sha256, head/tail fingerprint
-and the source archive that contains the file).  This script fills ``<data_root>/videos``:
+(``eval_videos.jsonl`` / ``train_videos.jsonl``: relative path, byte size, sha256, head/tail fingerprint,
+the source archive that contains the file and, for the training set, the tar shard of the GAM
+repository that stores it).  This script fills ``<data_root>/videos``:
 
 1. it checks which listed videos are already in place (byte size and fingerprint),
-2. with ``--repo``, downloads the missing videos that this GAM dataset repository stores itself,
-3. downloads the source archives that contain the remaining ones into ``--archives``,
-4. reads the archives and writes every member whose byte size and fingerprint equal a missing video
-   to that video's path (members are matched by file name or, for renamed files, by byte size),
+2. with ``--repo``, downloads the missing videos that this GAM dataset repository stores itself:
+   single files under ``videos/`` (evaluation set) or tar shards under ``video_shards/`` (training set),
+3. without ``--repo``, or for videos the repository does not store, downloads the source archives that
+   contain them into ``--archives`` (``--no-sources`` skips this step),
+4. reads shards and archives and writes every member whose byte size and fingerprint equal a missing
+   video to that video's path (members are matched by file name or, for renamed files, by byte size),
 5. checks again and reports what is still missing.
 
     python fetch_videos.py --data-root data                       # every video list in data/
@@ -18,7 +21,7 @@ and the source archive that contains the file).  This script fills ``<data_root>
     python fetch_videos.py --data-root data --dry-run             # only report what is missing
 
 Nothing is re-encoded: a video written here is byte-identical to the file the released results were
-computed on.  Archives are kept in ``--archives`` (default ``<data_root>/_archives``) unless
+computed on.  Shards and archives are kept in ``--archives`` (default ``<data_root>/_archives``) unless
 ``--delete-archives`` is given; a file already there with the right size is not downloaded again.
 ``diiiA22B9S/Soccer-GMR`` is a gated repository: request access on its page, then log in
 (``hf auth login``) or set HF_TOKEN.  ``pigz`` makes the .tar.gz archives faster but is optional.
@@ -155,7 +158,8 @@ class Needs:
     def __init__(self, data, rows):
         self.data, self.items = Path(data), {}
         for row in rows:
-            self.items[row["video"]] = {"size": row["bytes"], "fp": row["fingerprint"], "source": row.get("source"), "done": False}
+            self.items[row["video"]] = {"size": row["bytes"], "fp": row["fingerprint"], "source": row.get("source"),
+                                       "shard": row.get("shard"), "done": False}
         self.by_name, self.by_size = collections.defaultdict(list), collections.defaultdict(list)
         for video, item in self.items.items():
             self.by_name[os.path.basename(video)].append(video)
@@ -280,6 +284,57 @@ def download_hosted(needs, repo, workers):
     return len(names)
 
 
+def report_hosted(needs, repo):
+    """--dry-run: count the missing videos the GAM repository stores; mark them so the source plan skips them."""
+    from huggingface_hub import HfApi
+    try:
+        tree = {item.path: item.size for item in HfApi().list_repo_tree(repo, repo_type="dataset", recursive=True)
+                if getattr(item, "size", None) is not None}
+    except Exception as error:  # noqa: BLE001
+        log(f"cannot list {repo} ({type(error).__name__})")
+        return
+    files = [v for v in needs.missing() if tree.get(v) == needs.items[v]["size"]]
+    shards = collections.Counter(needs.items[v]["shard"] for v in needs.missing() if v not in files and needs.items[v]["shard"] in tree)
+    for video in needs.missing():
+        if video in files or needs.items[video]["shard"] in shards:
+            needs.items[video]["done"] = True
+    if files:
+        log(f"from {repo}: {len(files)} video files ({sum(needs.items[v]['size'] for v in files) / 1e9:.1f} GB)")
+    if shards:
+        log(f"from {repo}: {sum(shards.values())} videos in {len(shards)} shards ({sum(tree[s] for s in shards) / 1e9:.1f} GB)")
+
+
+def download_shards(needs, repo, archives, workers, delete):
+    """Read the tar shards of the GAM dataset repository that hold missing videos (``shard`` of each video)."""
+    wanted = collections.Counter(needs.items[video]["shard"] for video in needs.missing() if needs.items[video]["shard"])
+    if not wanted:
+        return
+    SOURCES["hosted"] = {"repo": repo, "pattern": "video_shards/*.tar", "kind": "tar"}
+    try:
+        files = remote_files("hosted")
+    except Exception as error:  # noqa: BLE001
+        log(f"cannot list {repo} ({type(error).__name__}); using the source archives")
+        return
+    units = [shard for shard in wanted if shard in files]
+    if not units:
+        return
+    log(f"{sum(wanted[s] for s in units)} videos are stored in {len(units)} shards of {repo} "
+        f"({sum(files[s] for s in units) / 1e9:.1f} GB): downloading")
+    failed = []
+
+    def run(shard):
+        try:
+            process_unit(needs, "hosted", shard, [shard], archives, workers, delete)
+        except Exception as error:  # noqa: BLE001
+            failed.append(shard)
+            log(f"[hosted] {shard} FAILED: {type(error).__name__}: {error}")
+
+    with ThreadPoolExecutor(workers) as pool:
+        list(pool.map(run, units))
+    if failed:
+        log(f"failed shards: {failed}")
+
+
 def process_unit(needs, job, unit, names, archives, workers, delete):
     source = SOURCES[job]
     size = sum(remote_files(job)[name] for name in names)
@@ -332,7 +387,8 @@ def main():
     parser.add_argument("--folders", nargs="+", help="only videos under these folders, e.g. videos/coin videos/omtg56k/sft")
     parser.add_argument("--repo", help="GAM dataset repository to take already stored videos from, e.g. King477/GAM_eval_dataset")
     parser.add_argument("--archives", help="folder for the downloaded archives (default: <data_root>/_archives)")
-    parser.add_argument("--delete-archives", action="store_true", help="remove each archive after it was read")
+    parser.add_argument("--delete-archives", action="store_true", help="remove each shard or archive after it was read")
+    parser.add_argument("--no-sources", action="store_true", help="do not use the source archives (only --repo)")
     parser.add_argument("--workers", type=int, default=4, help="parallel downloads and parallel archives")
     parser.add_argument("--dry-run", action="store_true", help="report what is missing and which archives would be read")
     args = parser.parse_args()
@@ -354,12 +410,21 @@ def main():
     absent = needs.missing()
     log(f"{len(needs.items)} videos wanted ({total / 1e9:.1f} GB); in place: {len(needs.items) - len(absent)}; "
         f"missing: {len(absent)} ({sum(needs.items[v]['size'] for v in absent) / 1e9:.1f} GB)")
-    if absent and args.repo and not args.dry_run:
+    archives = Path(args.archives) if args.archives else data / "_archives"
+    if absent and args.repo and args.dry_run:
+        report_hosted(needs, args.repo)
+        absent = needs.missing()
+    elif absent and args.repo:
         download_hosted(needs, args.repo, args.workers)
+        download_shards(needs, args.repo, archives, args.workers, args.delete_archives)
+        needs.scan()
         absent = needs.missing()
     if not absent:
-        log("ALL VIDEOS PRESENT")
+        log("nothing else to download" if args.dry_run else "ALL VIDEOS PRESENT")
         return 0
+    if args.no_sources:
+        log(f"INCOMPLETE: {len(absent)} videos missing (--no-sources)")
+        return 1
     plan, unknown = plan_units(needs)
     if unknown:
         log(f"{unknown} missing videos have no source archive recorded")
@@ -369,7 +434,6 @@ def main():
         log(f"  {SOURCES[job]['repo']}  {unit}  ({sum(remote_files(job)[n] for n in names) / 1e9:.1f} GB) -> {count} videos")
     if args.dry_run:
         return 0
-    archives = Path(args.archives) if args.archives else data / "_archives"
     failed = []
 
     def run(item):

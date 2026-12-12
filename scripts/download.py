@@ -6,19 +6,19 @@
     python scripts/download.py eval [--datasets omtg_bench ...]        # evaluation sets -> data_root
     python scripts/download.py train [--folders videos/soccer_gmr ...] # training set    -> data_root
 
-``pretrained_model`` and ``data_root`` are read from configs/paths.yaml.  The GAM repositories are
-private: log in first (``hf auth login``) or set HF_TOKEN.
+``pretrained_model`` and ``data_root`` are read from configs/paths.yaml.  The checkpoint repository is
+private and the dataset repositories are gated: log in first (``hf auth login``) or set HF_TOKEN.
 
-The dataset repositories hold annotations, frame-sampling plans and the list of every video.  The
-videos are taken from the public source datasets on the Hub by tools/fetch_videos.py, which downloads
-the archives that contain them into ``<data_root>/_archives`` (``--archives`` to change), writes the
-needed files to ``<data_root>/videos`` and checks byte size and fingerprint of every video.
+The dataset repositories hold annotations, frame-sampling plans, the list of every video and the
+videos: single files in the evaluation repository, ~10 GB tar shards in the training repository.
+tools/fetch_videos.py downloads them (shards go to ``<data_root>/_archives``, ``--archives`` to change),
+writes the videos to ``<data_root>/videos`` and checks byte size and fingerprint of every video.
+Videos a repository does not store are taken from the public source datasets on the Hub.
 ``--dry-run`` shows what would be downloaded.
 
-Sizes: base model 1.7 GB, one checkpoint 5.4 GB, evaluation sets 140 GB of videos (7,911 files, from
-791 GB of source archives), training set 1.19 TB of videos (102,060 files, from 1.57 TB of source
-archives).  ``--delete-archives`` removes each archive after it was read.  A download can be
-interrupted and started again.
+Sizes: base model 1.7 GB, one checkpoint 5.4 GB, evaluation sets 140 GB of videos (7,911 files),
+training set 1.19 TB of videos (102,060 files in 127 shards).  ``--delete-archives`` removes each
+shard after it was read.  A download can be interrupted and started again.
 """
 import argparse
 import os
@@ -52,8 +52,8 @@ def main():
     parser.add_argument("--checkpoint-dir", default=str(REPO / "checkpoints"))
     parser.add_argument("--datasets", nargs="+", help="eval: only these evaluation sets")
     parser.add_argument("--folders", nargs="+", help="train: only these video folders (e.g. videos/omtg56k/sft)")
-    parser.add_argument("--archives", help="eval/train: folder for the source archives (default: <data_root>/_archives)")
-    parser.add_argument("--delete-archives", action="store_true", help="eval/train: remove each archive after it was read")
+    parser.add_argument("--archives", help="eval/train: folder for shards and source archives (default: <data_root>/_archives)")
+    parser.add_argument("--delete-archives", action="store_true", help="eval/train: remove each shard or archive after it was read")
     parser.add_argument("--dry-run", action="store_true", help="eval/train: only show what is missing and what would be downloaded")
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
@@ -74,7 +74,7 @@ def main():
     if args.datasets:
         assert args.what == "eval" and set(args.datasets) <= set(EVAL_SCOPES), f"evaluation sets: {EVAL_SCOPES}"
     # annotations, mappings, objects, index, video list (everything except the videos themselves)
-    snapshot_download(repo, repo_type="dataset", local_dir=str(data), ignore_patterns=["videos/*", "README.md", "download.sh"])
+    snapshot_download(repo, repo_type="dataset", local_dir=str(data), ignore_patterns=["videos/*", "video_shards/*", "README.md", "download.sh"])
     command = ["--data-root", str(data), "--repo", repo, "--lists", f"{name}_videos.jsonl", "--workers", str(args.workers)]
     if args.datasets:
         command += ["--scopes", *args.datasets]

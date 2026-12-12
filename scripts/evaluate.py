@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Evaluate one checkpoint on the evaluation sets, on 1, 2, 4 or 8 GPUs, and score it.
 
-Needs a manifest of the evaluation sets (scripts/prepare_data.py --name eval).  Runs
+The manifest of the evaluation sets (default name ``eval``) is built by scripts/prepare_data.py on
+first use; rerun scripts/prepare_data.py --name eval after adding videos.  Runs
 gam/evaluate_online.py, then scripts/score.py (the fixed nms_score02 report) and
 scripts/score_paper.py (the paper protocol: linear_weight_loo and nms_score02).
 
@@ -21,8 +22,8 @@ import sys
 
 import yaml
 
-from _common import (CODE, CONFIGS, REPO, check_scope, child_env, decode_threads, load_paths, localize_mapping,
-                     manifest_dir, memory_sample, run_child, scope_files, write)
+from _common import (CODE, CONFIGS, EVAL_SCOPES, REPO, check_scope, child_env, decode_threads, load_paths, localize_mapping,
+                     ensure_manifest, manifest_dir, memory_sample, run_child, scope_files, write)
 
 
 def main():
@@ -53,6 +54,8 @@ def main():
     assert checkpoint.is_file(), checkpoint
     paths = load_paths(args.paths)
     manifests = manifest_dir(paths, args.manifest)
+    if args.datasets or not any(manifests.glob('*.objects.jsonl')):
+        ensure_manifest(args.paths, paths, args.manifest, args.datasets or EVAL_SCOPES)
     folder = Path(paths['output_root']) / args.name
     available = sorted(p.name[:-len('.objects.jsonl')] for p in manifests.glob('*.objects.jsonl')
                        if p.name != 'train.objects.jsonl')

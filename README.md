@@ -4,8 +4,8 @@ Video temporal grounding with Qwen3.5-0.8B. Given a video and a text query, the 
 time intervals in which the query happens: up to 32 intervals, each with a presence score.
 
 This repository holds the training and evaluation code. Weights and data are on the Hugging Face Hub.
-The dataset repositories store the annotations, the frame-sampling plans and a checksum list of the
-videos; the videos themselves are fetched from their public source datasets and verified (see Download).
+The dataset repositories store the annotations, the frame-sampling plans, a checksum list of the
+videos and the videos themselves (see Download).
 
 | What | Hub repository | Size |
 | --- | --- | --- |
@@ -89,30 +89,31 @@ python scripts/download.py eval                    # evaluation sets -> data_roo
 python scripts/download.py train                   # training set -> data_root (1.19 TB; only needed for training)
 ```
 
-The dataset repositories hold the annotations, the frame-sampling plans and a list of every video
-with its byte size, checksums and source archive. The videos come from the public source datasets on
-the Hub: `tools/fetch_videos.py` downloads the archives that contain them, writes the needed files to
-`data_root/videos` and checks every file against the list. No video is re-encoded, so the files are
-byte-identical to the ones the results were computed on.
+The dataset repositories hold the annotations, the frame-sampling plans, a list of every video with
+its byte size, checksums and source archive, and the videos: single files in the evaluation
+repository, 127 tar shards of up to 10 GB in the training repository. `tools/fetch_videos.py`
+downloads them, writes the videos to `data_root/videos` and checks every file against the list. No
+video is re-encoded, so the files are byte-identical to the ones the results were computed on.
 
 - `eval --datasets omtg_bench st_evidence_gen` downloads only some evaluation sets;
   `train --folders videos/soccer_gmr` only some video folders. `--dry-run` shows what would be downloaded.
-- Source archives go to `data_root/_archives` (`--archives DIR` to change): 791 GB for the evaluation
-  sets, 1.57 TB for the training set. `--delete-archives` removes each one after it was read.
-- Soccer-GMR (`diiiA22B9S/Soccer-GMR`) is a gated repository: request access on its page first.
+- Training shards go to `data_root/_archives` (`--archives DIR` to change); `--delete-archives`
+  removes each one after it was unpacked.
+- The dataset repositories are gated: request access on their pages, then log in.
+- Without `--repo`, `tools/fetch_videos.py` rebuilds the videos from their public source datasets
+  instead (791 GB of archives for the evaluation sets, 1.57 TB for the training set; Soccer-GMR,
+  `diiiA22B9S/Soccer-GMR`, is gated).
 - Each dataset repository also has a `download.sh` that does the same without this code repository.
 
 ## Evaluate
 
 ```bash
-# 1. check every video (size and fingerprint) and write the local manifest; CPU only, a few seconds
-python scripts/prepare_data.py --name eval
-
-# 2. evaluate and score
 python scripts/evaluate.py --name epoch3 --checkpoint checkpoints/checkpoint_epoch3.pt
 ```
 
-The second command runs on all visible GPUs (1, 2, 4 or 8) and prints the table of the paper protocol.
+On first use it checks every downloaded video (byte size and fingerprint) and writes the local
+manifest to `<output_root>/manifests/eval/` (`scripts/prepare_data.py`, CPU only, under a minute);
+rerun `python scripts/prepare_data.py --name eval` after downloading more sets. The command runs on all visible GPUs (1, 2, 4 or 8) and prints the table of the paper protocol.
 Results are in `<output_root>/epoch3/results/`:
 
 | File | Content |
@@ -132,10 +133,11 @@ Running the same evaluation twice on one machine gives identical prediction file
 ## Train
 
 ```bash
-python scripts/prepare_data.py --name train --scopes train        # checks 102,060 videos
-python scripts/train.py check --manifest train --name any         # read-only check
-python scripts/train.py train --manifest train --name gam_0p8b --gpus 8 --auto-resume
+python scripts/train.py check --name any                      # read-only check
+python scripts/train.py train --name gam_0p8b --gpus 8 --auto-resume
 ```
+
+The first command checks the 102,060 videos and writes the manifest `<output_root>/manifests/train/`.
 
 The same `train` command resumes an interrupted run. To train and then evaluate every epoch, build one
 manifest with all scopes (`--scopes train activitynet qvhighlights ...`) and use `train-eval`.
@@ -173,7 +175,8 @@ older one, for example `export CXX=g++-12` with CUDA 12.0. Evaluation does not n
 | `gam/report_metrics/` | scorers and the two interval decoders (`slot_postprocess.py`) |
 | `scripts/` | `setup_env.sh`, `download.py`, `prepare_data.py`, `evaluate.py`, `train.py`, `score.py`, `score_paper.py` |
 | `configs/` | `model.yaml` (model, loss and optimizer), `evaluation.yaml`, `paths.example.yaml` |
-| `tools/fetch_videos.py` | downloads the source archives of missing videos, extracts and verifies them (used by `scripts/download.py`) |
+| `tools/build_data/` | the scripts that built the dataset and checkpoint repositories from the original training package (a record; not needed to use GAM) |
+| `tools/fetch_videos.py` | downloads the videos (from the GAM dataset repositories or the source datasets) and verifies them (used by `scripts/download.py`) |
 | `tests/` | unit tests: `python -m pytest tests` |
 
 `gam/train.py` and `gam/train_ddp.py` are the trainers of an earlier variant that read cached vision
@@ -191,7 +194,7 @@ Both data repositories use the same layout, so they can share one `data_root`:
 | `objects/<scope>.jsonl` | per object: the video path relative to `data_root`, byte size, fingerprint and frame-sampling plan |
 | `index/<scope>.jsonl` | convenience table: `sample_id` → video path and clip boundaries |
 | `videos/<dataset>/...` | the video files (written by `scripts/download.py`) |
-| `eval_videos.jsonl`, `train_videos.jsonl` | every video: path, bytes, sha256, fingerprint and the source archive that contains it |
+| `eval_videos.jsonl`, `train_videos.jsonl` | every video: path, bytes, sha256, fingerprint, the source archive that contains it and (training set) its shard |
 
 `<scope>` is `train` or one of the nine evaluation sets: `activitynet`, `qvhighlights`, `longvale`,
 `coin`, `procobject`, `omtg_bench`, `soccer`, `st_evidence_gen`, `eg_vqa`.

@@ -54,6 +54,17 @@ def manifest_dir(paths, name):
     return Path(paths['output_root']) / 'manifests' / name
 
 
+def ensure_manifest(paths_file, paths, name, scopes):
+    """Build the manifest of the scopes it does not have yet (scripts/prepare_data.py); returns its folder."""
+    folder = manifest_dir(paths, name)
+    missing = [scope for scope in scopes if not (folder / f'{scope}.objects.jsonl').is_file()]
+    if missing:
+        print(f'Manifest {name}: preparing {missing} (scripts/prepare_data.py)', flush=True)
+        subprocess.run([sys.executable, str(REPO / 'scripts' / 'prepare_data.py'), '--paths', str(paths_file),
+                        '--name', name, '--scopes', *missing], check=True)
+    return folder
+
+
 def scope_files(paths, folder, scope):
     """Annotation, mapping and decode plans of one scope: the manifest's subset if it wrote one."""
     data = Path(paths['data_root'])
