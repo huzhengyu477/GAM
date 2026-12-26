@@ -17,11 +17,8 @@ EVAL_SCOPES = ["activitynet", "qvhighlights", "longvale", "coin", "procobject", 
 PATH_KEYS = ("raw_realpath", "original_raw_realpath", "raw_path")
 FP = 262144
 
-_R1 = "/cpfs01/data/shared/Group-m6/huzhengyu.hzy/0930-vtg/00-Experiment/0-2b-4b-extract/Origin-data/raw_media"
-_R2 = ("/cpfs01/data/shared/Group-m6/huzhengyu.hzy/project/qwen_task_0403/zy_slop/output/verification/"
-       "0513-embedding/0714-training-framework-v1")
 _D = "dataset/01-new-more-single-multi-range-dataset"
-_BOTH = {  # sub-folder under either original root -> folder under videos/
+_FOLDERS = {  # Stable dataset folders, independent of the original mount point or user.
     "dataset/processed/omtg56k/videos/sft": "omtg56k/sft",
     "dataset/processed/omtg56k/videos/rl": "omtg56k/rl",
     "benchmark/omtg_bench/videos": "omtg_bench",
@@ -34,23 +31,21 @@ _BOTH = {  # sub-folder under either original root -> folder under videos/
     f"{_D}/06-ProcObject-10K/media/captaincook4d/resolution_360p": "captaincook4d",
     f"{_D}/06-ProcObject-10K/media/holoassist/extracted": "holoassist",
     "project/version2/result-v2/iter-v31/data/raw_full": "soccer_gmr",
+    "data/media/EG-VQA": "eg_vqa",
+    "data/media/st_evidence_gen": "st_evidence_gen",
 }
-CANONICAL = [(f"{root}/{sub}", f"videos/{name}") for sub, name in _BOTH.items() for root in (_R1, _R2)] + [
-    ("/cpfs01/data/shared/Group-m6/huzhengyu.hzy/0930-vtg/00-Experiment/Exp7-more-benchmark/Exp-more-benchmark/"
-     "data/media/EG-VQA", "videos/eg_vqa"),
-    (f"{_R2}/project/version6-frameversion/eval-baseline-result/0918/independent/C/data/media/st_evidence_gen",
-     "videos/st_evidence_gen"),
-]
+CANONICAL = [(f"/{sub}/", f"videos/{name}/") for sub, name in _FOLDERS.items()]
 CANONICAL.sort(key=lambda rule: len(rule[0]), reverse=True)
 
 
 def canonical(plan):
     """Relative release path of the video of one object (first path key a rule can name)."""
     for key in PATH_KEYS:
-        raw = plan.get(key) or ""
-        for prefix, target in CANONICAL:
-            if raw.startswith(prefix + "/"):
-                return target + raw[len(prefix):]
+        raw = "/" + (plan.get(key) or "").lstrip("/")
+        for folder, target in CANONICAL:
+            _, matched, filename = raw.partition(folder)
+            if matched and filename and not filename.startswith("/") and ".." not in filename.split("/"):
+                return target + filename
     return None
 
 

@@ -67,9 +67,9 @@ def main():
     parser.add_argument('--checkpoint-seconds', type=float,
                         help='interval of the rolling recovery checkpoint in seconds (configs/model.yaml: 1800); a shorter one '
                              'limits the work lost by a job that can be preempted at any time. Fixed when a run starts.')
-    parser.add_argument('--attention', default='sdpa', choices=['sdpa', 'auto', 'fa3', 'fa2'],
-                        help='full-attention kernel of the language model: sdpa = PyTorch; auto = FlashAttention-3 on H100, '
-                             'FlashAttention-2 on A100')
+    parser.add_argument('--attention', choices=['sdpa', 'auto', 'fa3', 'fa2'],
+                        help='training defaults to auto (H100: FA3, A100: FA2, fallback: SDPA). Evaluation defaults '
+                             'to SDPA. An explicit choice applies to both stages.')
     args = parser.parse_args()
     if not re.fullmatch(r'[A-Za-z0-9_.-]+', args.name) or args.name in ('.', '..', 'manifests'):
         parser.error('Use a simple experiment name without path separators')
@@ -183,10 +183,15 @@ def main():
     env = child_env()
     launch = [sys.executable, '-m', 'torch.distributed.run', '--standalone', '--nnodes=1', f'--nproc_per_node={gpus}']
     common = ['--config', str(config), '--cuda-memory-fraction', str(args.cuda_memory_fraction),
-              '--decode-threads', str(threads), '--vision-chunk-frames', str(args.vision_chunk_frames),
-              '--attention', args.attention]
+              '--decode-threads', str(threads), '--vision-chunk-frames', str(args.vision_chunk_frames)]
+    eval_attention = args.attention or 'sdpa'
     if args.mode in ['train', 'train-eval']:
-        command = launch + [str(CODE / 'train_online.py'), *common, '--online-objects', train_objects, '--microbatch', '16',
+        from vtg.flash_backend import training_attention
+        attention = training_attention(args.attention, range(gpus), download=True)
+        if args.attention == 'auto':
+            eval_attention = attention  # Reuse the job-wide choice, including an SDPA fallback.
+        command = launch + [str(CODE / 'train_online.py'), *common, '--attention', attention,
+                            '--online-objects', train_objects, '--microbatch', '16',
                             '--token-budget', str(token_budget), '--host-guard-gib', str(guard), '--group-by-object',
                             '--prefetch-gib', str(prefetch_gib)]
         if args.resume:
@@ -214,14 +219,17 @@ def main():
             return
     if args.mode in ['eval', 'train-eval']:
         if args.eval_checkpoint or args.smoke_steps:
-            jobs = [('custom', Path(args.eval_checkpoint) if args.eval_checkpoint else folder / 'runs/checkpoint_smoke.pt')]
+            checkpoint = (Path(args.eval_checkpoint).expanduser().resolve() if args.eval_checkpoint
+                          else folder / 'runs/checkpoint_smoke.pt')
+            jobs = [('custom', checkpoint)]
         else:
             jobs = [(f'epoch{e}', folder / f'runs/checkpoint_epoch{e}.pt')
                     for e in (args.eval_epochs or range(1, int(cfg['training']['epochs']) + 1))]
         for tag, checkpoint in jobs:
             assert checkpoint.is_file(), checkpoint
             output = folder / f'results/{tag}'
-            command = launch + [str(CODE / 'evaluate_online.py'), *common, '--checkpoint', str(checkpoint), '--output', str(output),
+            command = launch + [str(CODE / 'evaluate_online.py'), *common, '--attention', eval_attention,
+                                '--checkpoint', str(checkpoint), '--output', str(output),
                                 '--data-manifest', str(folder / 'config/evaluation_manifest.json'), '--microbatch', '16',
                                 '--token-budget', str(args.eval_token_budget), '--datasets', *names]
             if args.eval_smoke_limit:

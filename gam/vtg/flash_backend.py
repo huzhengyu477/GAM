@@ -23,15 +23,16 @@ from __future__ import annotations
 import importlib.util
 import logging
 import os
+import platform
 import sys
 from pathlib import Path
 
 import torch
 
-FA3_SNAPSHOT = os.path.expanduser(
-    "~/.cache/huggingface/hub/models--kernels-community--flash-attn3/"
-    "snapshots/e29f138fc363b396e5d2706c8a5f6fa7d36f41e0"
-)
+FLASH_BUILDS = {
+    "fa2": ("flash-attn2", "c3f3c93a4a39e3d2cf49c13eac49229bc726ea13"),
+    "fa3": ("flash-attn3", "e29f138fc363b396e5d2706c8a5f6fa7d36f41e0"),
+}
 SELF_CHECK_TOLERANCE = 3e-2  # relative L2; BF16 kernels agree to ~1e-2
 
 
@@ -48,29 +49,67 @@ def resolve_kind(requested: str | None, device) -> str | None:
     return kind
 
 
-def _load_fa3():
-    """Import the prebuilt kernels-community/flash-attn3 variant for this torch / CUDA build."""
-    root = Path(os.environ.get("VTG_FA3_KERNEL_DIR", FA3_SNAPSHOT))
+def training_attention(requested: str | None, devices, *, download=False) -> str:
+    """Training defaults to auto. Only the launcher may populate the Hub cache."""
+    if requested not in (None, "auto"):
+        return requested
+    kinds = {resolve_kind("auto", d) for d in devices}
+    if len(kinds) != 1 or None in kinds:
+        return "sdpa"
+    kind = kinds.pop()
+    try:
+        _load(kind, download=download)
+    except (OSError, ImportError) as exc:
+        logging.warning("%s unavailable, using SDPA: %s", kind.upper(), exc)
+        return "sdpa"
+    return kind
+
+
+def _load(kind: str, *, download=False):
+    """Reuse an installed FA2 or load the pinned build matching this torch and CUDA."""
+    override = os.environ.get(f"VTG_{kind.upper()}_KERNEL_DIR")
+    if kind == "fa2" and not override:
+        try:
+            from flash_attn import flash_attn_func, __version__
+
+            return flash_attn_func, f"flash_attn {__version__}"
+        except (ImportError, OSError):
+            pass
+
+    from huggingface_hub import constants, snapshot_download
+
+    kernel, revision = FLASH_BUILDS[kind]
+    repo = f"kernels-community/{kernel}"
+    cache = Path(constants.HF_HUB_CACHE) / ("models--" + repo.replace("/", "--"))
+    root = Path(override).expanduser() if override else cache / "snapshots" / revision
     major, minor = torch.__version__.split(".")[:2]
-    variant = root / "build" / f"torch{major}{minor}-cxx11-cu{torch.version.cuda.replace('.', '')}-x86_64-linux"
+    abi = "cxx11" if torch.compiled_with_cxx11_abi() else "cxx98"
+    cuda = torch.version.cuda.replace(".", "")
+    variant = root / "build" / f"torch{major}{minor}-{abi}-cu{cuda}-{platform.machine()}-{sys.platform}"
     init = variant / "__init__.py"
-    if not init.is_file() or not list(variant.glob("_flash_attn3_*.so")):
-        raise FileNotFoundError(f"No FlashAttention-3 build for this torch/CUDA under {variant}")
-    name = "vtg_flash_attn3_" + variant.name.replace("-", "_")
+    module_name = kernel.replace("-", "_")
+
+    def ready():
+        return init.is_file() and any(variant.glob(f"_{module_name}_*.so"))
+
+    if download and not override and not constants.HF_HUB_OFFLINE and not ready():
+        try:
+            snapshot_download(repo, revision=revision, allow_patterns=f"build/{variant.name}/*", token=False)
+        except Exception as exc:
+            raise OSError(f"Cannot fetch {repo} for {variant.name} ({type(exc).__name__})") from exc
+    if not ready():
+        raise FileNotFoundError(f"No {kernel} build for this torch/CUDA under {variant}")
+    name = f"vtg_{module_name}_" + variant.name.replace("-", "_")
     if name not in sys.modules:
         spec = importlib.util.spec_from_file_location(name, init)
         module = importlib.util.module_from_spec(spec)
         sys.modules[name] = module
-        spec.loader.exec_module(module)
+        try:
+            spec.loader.exec_module(module)
+        except Exception:
+            sys.modules.pop(name, None)
+            raise
     return sys.modules[name].flash_attn_func, str(variant)
-
-
-def _load(kind: str):
-    if kind == "fa3":
-        return _load_fa3()
-    from flash_attn import flash_attn_func, __version__
-
-    return flash_attn_func, f"flash_attn {__version__}"
 
 
 def make_attention(flash_attn_func, previous, text_attention_class):
@@ -156,7 +195,7 @@ def install(requested: str | None, device, model, logger: logging.Logger | None 
     worst = max(errors.values())
     report = {"backend": kind, "source": source, "requested": requested, "self_check_relative_l2": errors,
               "self_check_tolerance": SELF_CHECK_TOLERANCE, "gpu": torch.cuda.get_device_name(device)}
-    if not worst < SELF_CHECK_TOLERANCE:
+    if not all(error < SELF_CHECK_TOLERANCE for error in errors.values()):
         raise RuntimeError(f"{kind} disagrees with the SDPA reference: {errors}")
     function._vtg_flash_kind = kind
     function._vtg_report = report

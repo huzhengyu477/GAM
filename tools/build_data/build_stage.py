@@ -9,7 +9,7 @@ index/<scope>.jsonl; per repo: <repo>_summary.json and (eval) eval_videos.jsonl
 (both lists are rewritten with the source of every video by write_video_lists.py).
 Paths of the original cluster are replaced by paths relative to the dataset root.
 """
-import argparse, collections, json, os, shutil, sys
+import argparse, collections, json, os, re, shutil, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -18,14 +18,15 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import layout as L  # noqa: E402
 
-CLUSTER = ("/cpfs01", "huzhengyu", "lizhixun", "/weka", "/home/zyhu")
+# Check raw strings and serialized JSON for local file paths without listing usernames or mounts.
+LOCAL_PATH = re.compile(r'(?:^|["\s=])/(?!/)[^/\s"]+/')
 
 
 def clean_annotation(record, video):
     """Drop cluster paths from one annotation record; ``video_path`` becomes the relative video path."""
     out, changed = {}, False
     for key, value in record.items():
-        if isinstance(value, str) and any(mark in value for mark in CLUSTER):
+        if isinstance(value, str) and LOCAL_PATH.search(value):
             changed = True
             if key == "video_path":
                 out[key] = video
@@ -41,8 +42,9 @@ def build_scope(scope, stage, plans):
     with np.load(L.DATA / "mappings" / f"{scope}.npz", allow_pickle=False) as blob:
         object_of = dict(zip(blob["sample_id"].astype(str).tolist(), blob["object_id"].astype(str).tolist()))
         for key in blob.files:
-            if blob[key].dtype.kind in "SU":
-                assert not any(mark.encode() in blob[key].tobytes() for mark in CLUSTER), (scope, key)
+            values = blob[key]
+            if values.dtype.kind in "SU":
+                assert not any(LOCAL_PATH.search(s) for s in values.astype(str, copy=False).flat), (scope, key)
     for sub in ("annotations", "mappings", "objects", "index"):
         (stage / sub).mkdir(parents=True, exist_ok=True)
 
@@ -71,7 +73,7 @@ def build_scope(scope, stage, plans):
     with (stage / "objects" / f"{scope}.jsonl").open("w") as handle:
         for oid in objects:
             row = json.dumps({"object_id": oid, "plan": L.release_plan(plans[oid])}, ensure_ascii=False)
-            assert not any(mark in row for mark in CLUSTER), row[:300]
+            assert not LOCAL_PATH.search(row), row[:300]
             handle.write(row + "\n")
     with (stage / "index" / f"{scope}.jsonl").open("w") as handle:
         for record in cleaned:
@@ -81,7 +83,7 @@ def build_scope(scope, stage, plans):
                                      "clip_start": plan.get("clip_start"), "clip_end": plan.get("clip_end")},
                                     ensure_ascii=False) + "\n")
     text = target_ann.read_text()
-    assert not any(mark in text for mark in CLUSTER), f"cluster path left in {target_ann}"
+    assert not LOCAL_PATH.search(text), f"cluster path left in {target_ann}"
     videos = L.videos_of(plans[o] for o in objects)
     return {"queries": len(records), "objects": len(objects), "videos": len(videos),
             "video_bytes": sum(size for size, _ in videos.values()), "annotation_sha256": digest,

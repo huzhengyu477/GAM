@@ -148,7 +148,14 @@ def memory_sample():
 
 
 def child_env():
+    from huggingface_hub.constants import HF_HUB_CACHE
+
     env = os.environ.copy()
+    # run_child starts in REPO. Keep the launcher's cache and kernel paths when called elsewhere.
+    env['HF_HUB_CACHE'] = str(Path(HF_HUB_CACHE).expanduser().resolve())
+    for key in ('VTG_FA2_KERNEL_DIR', 'VTG_FA3_KERNEL_DIR'):
+        if env.get(key):
+            env[key] = str(Path(env[key]).expanduser().resolve())
     env.update(OMP_NUM_THREADS='1', MKL_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1', NUMEXPR_NUM_THREADS='1',
                TOKENIZERS_PARALLELISM='false', PYTHONDONTWRITEBYTECODE='1', HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1',
                PYTORCH_CUDA_ALLOC_CONF='expandable_segments:True', VTG_BROADCAST_MASK='1', VTG_EFFICIENT_SDPA='1',
