@@ -2,7 +2,7 @@
 
 These scripts build the two datasets and upload the GAM checkpoints. For training and evaluation,
 download the release with [`scripts/download.py`](../../scripts/download.py).
-[Training data](https://huggingface.co/datasets/King477/GAM_train_dataset) · [Evaluation data](https://huggingface.co/datasets/King477/GAM_eval_dataset) · [Model](https://huggingface.co/King477/GAM_0.8B_high)
+[Training data](https://huggingface.co/datasets/ZhengyuHu/GAM_train_dataset) · [Evaluation data](https://huggingface.co/datasets/ZhengyuHu/GAM_eval_dataset) · [Model](https://huggingface.co/ZhengyuHu/GAM_0.8B_high)
 
 They expect the working folder of the original build (set `GAM_BUILD_ROOT`, default: the current folder):
 
@@ -28,7 +28,7 @@ Hub access: `HF_TOKEN` or `hf auth login`; `HF_TOKEN_SOCCER` for a token that ca
 | 6 | `shard_train.py` | packs the training videos into 127 deterministic tar shards of up to 10 GB, adds `shard` to `train_videos.jsonl` and commits the shards |
 | 7 | `make_cards.py` | writes the two data cards (`README.md`) from the staged metadata |
 | 8 | `commit_metadata.py eval`, `commit_metadata.py train` | commits everything except the videos in one commit per repository |
-| 9 | `finish_upload.py release/GAM_eval_dataset King477/GAM_eval_dataset` | commits the evaluation videos (single files) in one commit |
+| 9 | `finish_upload.py release/GAM_eval_dataset ZhengyuHu/GAM_eval_dataset` | commits the evaluation videos (single files) in one commit |
 | 10 | `upload_checkpoints.py` | uploads the checkpoints and run records to the model repository |
 | check | `compare_predictions.py` | compares the per-query predictions of two evaluation runs (used to confirm that the released code and data reproduce the original predictions byte for byte) |
 

@@ -91,7 +91,7 @@ def source_archive_bytes(rows, sizes):
 def eval_card(sizes):
     api = HfApi()
     try:
-        hosted = {item.path: item.size for item in api.list_repo_tree("King477/GAM_eval_dataset", path_in_repo="videos", repo_type="dataset", recursive=True)
+        hosted = {item.path: item.size for item in api.list_repo_tree("ZhengyuHu/GAM_eval_dataset", path_in_repo="videos", repo_type="dataset", recursive=True)
                   if getattr(item, "size", None) is not None}
     except Exception as error:  # noqa: BLE001 -- 404: the repository stores no videos
         assert "404" in str(error), error
@@ -174,12 +174,12 @@ The nine video temporal grounding benchmarks used to evaluate GAM, in one layout
 
 {intro}
 
-[Code](https://github.com/huzhengyu477/GAM) · [Checkpoints](https://huggingface.co/King477/GAM_0.8B_high) · [Training set](https://huggingface.co/datasets/King477/GAM_train_dataset)
+[Code](https://github.com/huzhengyu477/GAM) · [Checkpoints](https://huggingface.co/ZhengyuHu/GAM_0.8B_high) · [Training set](https://huggingface.co/datasets/ZhengyuHu/GAM_train_dataset)
 
 ## Download
 
 ```bash
-hf download King477/GAM_eval_dataset download.sh --repo-type dataset --local-dir .
+hf download ZhengyuHu/GAM_eval_dataset download.sh --repo-type dataset --local-dir .
 bash download.sh data                                      # everything
 bash download.sh data --scopes omtg_bench st_evidence_gen  # only some sets
 bash download.sh data --dry-run                            # show what would be downloaded
@@ -319,12 +319,12 @@ This repository stores the annotations, the frame-sampling plans, a checksum lis
 all videos, packed into {len(shards)} tar shards of up to 10 GB (`video_shards/<folder>-NNNN.tar`, one series per
 video folder): the exact files the released checkpoints were trained on.
 
-[Code](https://github.com/huzhengyu477/GAM) · [Checkpoints](https://huggingface.co/King477/GAM_0.8B_high) · [Evaluation sets](https://huggingface.co/datasets/King477/GAM_eval_dataset)
+[Code](https://github.com/huzhengyu477/GAM) · [Checkpoints](https://huggingface.co/ZhengyuHu/GAM_0.8B_high) · [Evaluation sets](https://huggingface.co/datasets/ZhengyuHu/GAM_eval_dataset)
 
 ## Download
 
 ```bash
-hf download King477/GAM_train_dataset download.sh --repo-type dataset --local-dir .
+hf download ZhengyuHu/GAM_train_dataset download.sh --repo-type dataset --local-dir .
 bash download.sh data                                  # everything
 bash download.sh data --folders videos/soccer_gmr      # only some video folders
 bash download.sh data --dry-run                        # show what would be downloaded

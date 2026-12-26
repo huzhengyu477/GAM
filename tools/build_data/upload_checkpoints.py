@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Upload the three epoch checkpoints and their run records to a Hub model repository.
 
-    python upload_checkpoints.py [--repo King477/GAM_0.8B_high] [--token-file FILE]
+    python upload_checkpoints.py [--repo ZhengyuHu/GAM_0.8B_high] [--token-file FILE]
 """
 import argparse, os, time
 from pathlib import Path
@@ -18,7 +18,7 @@ FILES = ["checkpoint_epoch3.pt", "checkpoint_epoch2.pt", "checkpoint_epoch1.pt",
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--repo", default="King477/GAM_0.8B_high")
+    parser.add_argument("--repo", default="ZhengyuHu/GAM_0.8B_high")
     parser.add_argument("--token-file", help="file with a Hub token (default: HF_TOKEN or the login)")
     args = parser.parse_args()
     api = HfApi(token=Path(args.token_file).read_text().strip() if args.token_file else None)

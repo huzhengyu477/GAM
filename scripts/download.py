@@ -35,9 +35,9 @@ sys.path.insert(0, str(REPO / "tools"))
 import fetch_videos  # noqa: E402
 
 BASE_MODEL = "Qwen/Qwen3.5-0.8B"
-CHECKPOINTS = "King477/GAM_0.8B_high"
-EVAL_DATA = "King477/GAM_eval_dataset"
-TRAIN_DATA = "King477/GAM_train_dataset"
+CHECKPOINTS = "ZhengyuHu/GAM_0.8B_high"
+EVAL_DATA = "ZhengyuHu/GAM_eval_dataset"
+TRAIN_DATA = "ZhengyuHu/GAM_train_dataset"
 
 
 def log(*parts):

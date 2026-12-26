@@ -385,7 +385,7 @@ def main():
     parser.add_argument("--lists", nargs="+", help="video lists to use (default: every *_videos.jsonl of the data root)")
     parser.add_argument("--scopes", nargs="+", help="only videos of these evaluation sets (eval list)")
     parser.add_argument("--folders", nargs="+", help="only videos under these folders, e.g. videos/coin videos/omtg56k/sft")
-    parser.add_argument("--repo", help="GAM dataset repository to take already stored videos from, e.g. King477/GAM_eval_dataset")
+    parser.add_argument("--repo", help="GAM dataset repository to take already stored videos from, e.g. ZhengyuHu/GAM_eval_dataset")
     parser.add_argument("--archives", help="folder for the downloaded archives (default: <data_root>/_archives)")
     parser.add_argument("--delete-archives", action="store_true", help="remove each shard or archive after it was read")
     parser.add_argument("--no-sources", action="store_true", help="do not use the source archives (only --repo)")

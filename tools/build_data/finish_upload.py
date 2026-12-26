@@ -5,7 +5,7 @@ upload_large_folder creates many small commits and ran into the Hub's limit of 1
 per repository.  The file contents are already on the Hub's storage by then; this script lists what
 the repo is missing, (re-)registers those files and creates a single commit, waiting for the limit.
 
-    python finish_upload.py release/GAM_eval_dataset King477/GAM_eval_dataset [--delete scopes.json videos.jsonl]
+    python finish_upload.py release/GAM_eval_dataset ZhengyuHu/GAM_eval_dataset [--delete scopes.json videos.jsonl]
 """
 import argparse, os, time
 from pathlib import Path

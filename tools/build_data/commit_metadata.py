@@ -16,7 +16,7 @@ ROOT = Path(os.environ.get("GAM_BUILD_ROOT", ".")).resolve()  # working folder o
 def main():
     name = sys.argv[1]
     message = sys.argv[2] if len(sys.argv) > 2 else "Update metadata, data card and download scripts"
-    stage, repo = ROOT / f"release/GAM_{name}_dataset", f"King477/GAM_{name}_dataset"
+    stage, repo = ROOT / f"release/GAM_{name}_dataset", f"ZhengyuHu/GAM_{name}_dataset"
     api = HfApi()  # token: HF_TOKEN or `hf auth login`
     local = sorted(str(p.relative_to(stage)) for p in stage.rglob("*") if p.is_file()
                    and p.relative_to(stage).parts[0] not in ("videos", "video_shards", ".cache", "_archives"))

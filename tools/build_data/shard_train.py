@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack the training videos into tar shards and commit them to King477/GAM_train_dataset.
+"""Pack the training videos into tar shards and commit them to ZhengyuHu/GAM_train_dataset.
 
 102,060 single files are too many for one Hub repository, so the videos go into ~10 GB tar shards,
 one series per video folder (``video_shards/<folder>-NNNN.tar``; member name = the video's path in the
@@ -22,7 +22,7 @@ from huggingface_hub import CommitOperationAdd, HfApi  # noqa: E402
 ROOT = Path(os.environ.get("GAM_BUILD_ROOT", ".")).resolve()  # working folder of the original build (see README.md)
 DATA = ROOT / "release/GAM_train_dataset"
 LIST = DATA / "train_videos.jsonl"
-REPO = "King477/GAM_train_dataset"
+REPO = "ZhengyuHu/GAM_train_dataset"
 WORK = Path("/dev/shm/gam_train_shards")
 LIMIT = 10_000_000_000
 

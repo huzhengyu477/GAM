@@ -15,6 +15,8 @@
 <p align="center">
   <a href="https://arxiv.org/abs/2612.09057"><img src="https://img.shields.io/badge/arXiv-2612.09057-b31b1b?logo=arxiv&amp;logoColor=white" alt="arXiv paper"></a>
   <a href="https://groundanymoment.github.io/"><img src="https://img.shields.io/badge/Project%20page-0969da?logo=googlechrome&amp;logoColor=white" alt="Project page"></a>
+  <a href="https://huggingface.co/ZhengyuHu/GAM_0.8B_high"><img src="https://img.shields.io/badge/Model-ffcc4d?logo=huggingface&amp;logoColor=black" alt="Hugging Face model"></a>
+  <a href="#models-and-datasets"><img src="https://img.shields.io/badge/Dataset-ffcc4d?logo=huggingface&amp;logoColor=black" alt="Hugging Face datasets"></a>
 </p>
 
 <p align="center">
@@ -30,19 +32,45 @@ Given a video and a text query, GAM finds the matching time intervals and assign
 
 | Resource | Hugging Face |
 | --- | --- |
-| GAM-High 0.8B checkpoints | [King477/GAM_0.8B_high](https://huggingface.co/King477/GAM_0.8B_high) |
-| Evaluation dataset | [King477/GAM_eval_dataset](https://huggingface.co/datasets/King477/GAM_eval_dataset) |
-| Training dataset | [King477/GAM_train_dataset](https://huggingface.co/datasets/King477/GAM_train_dataset) |
+| GAM-High 0.8B checkpoints | [ZhengyuHu/GAM_0.8B_high](https://huggingface.co/ZhengyuHu/GAM_0.8B_high) |
+| Evaluation dataset | [ZhengyuHu/GAM_eval_dataset](https://huggingface.co/datasets/ZhengyuHu/GAM_eval_dataset) |
+| Training dataset | [ZhengyuHu/GAM_train_dataset](https://huggingface.co/datasets/ZhengyuHu/GAM_train_dataset) |
 
 ## Results
 
-Mean mIoU (%) across ten evaluation settings for the released checkpoints, using the `linear_weight_loo` decoder.
+Scores are averaged over ten evaluation settings across nine benchmarks. [Project results](https://groundanymoment.github.io/#results)
 
-| Checkpoint | Epoch 1 | Epoch 2 | Epoch 3 |
+| Model | Size | Mean mIoU (%) | Mean R1@0.5 (%) |
 | --- | ---: | ---: | ---: |
-| Mean mIoU | 45.23 | 47.67 | **47.81** |
+| Qwen3.5-0.8B Base | 0.8B | 19.3 | 17.6 |
+| **GAM-High 0.8B** | 0.8B | **47.9** | **48.0** |
+| Marlin-2B | 2B | 23.3 | 19.4 |
+| Qwen3-VL-2B | 2B | 29.9 | 27.8 |
+| TimeLens2-2B | 2B | 37.3 | 35.2 |
+| Qwen3.5-2B Base | 2B | 31.3 | 29.9 |
+| InternVL3.5-4B | 4B | 21.1 | 17.5 |
+| Qwen3-VL-4B | 4B | 33.9 | 32.8 |
+| Molmo2-4B | 4B | 34.2 | 33.3 |
+| TimeLens2-4B | 4B | 41.7 | 40.9 |
+| Qwen3.5-4B Base | 4B | 38.1 | 37.8 |
+| Molmo2-8B | 8B | 36.2 | 35.4 |
+| InternVL3.5-8B | 8B | 22.4 | 17.6 |
+| TimeLens2-8B | 8B | 42.2 | 40.9 |
+| Qwen3.5-9B | 9B | 35.6 | 35.5 |
+| MiMo-V2.6-9B | 9B | 34.2 | 34.3 |
+| Qwen3.5-27B | 27B | 42.5 | 42.3 |
+| Qwen3.6-27B | 27B | 43.5 | 43.5 |
+| Qwen3.8-27B | 27B | 42.1 | 42.4 |
+| Qwen3-VL-30B-A3B | 30B | 37.4 | 36.8 |
+| Moment-DETR | — | 37.8 | 35.4 |
+| CG-DETR | — | 38.3 | 35.7 |
+| EaTR | — | 38.8 | 36.5 |
+| FlashVTG | — | 36.9 | 33.5 |
+| GMR | — | 36.1 | 33.5 |
+| GPT-6.1-Terra | — | 44.0 | 42.6 |
+| Gemini-3.8-Flash | — | 42.4 | 39.9 |
 
-[Per-setting scores, recall, and scoring protocol](docs/results.md)
+GAM-High 0.8B leads Qwen3.6-27B by 4.4 mIoU points and 4.5 R1@0.5 points.
 
 ### Model size and inference cost
 
@@ -107,21 +135,7 @@ The first run prepares the dataset manifest. Predictions and metrics are written
 python scripts/train.py train --name gam_0p8b --gpus 8 --auto-resume
 ```
 
-Training defaults to `--attention auto` for language-model full attention. The launcher selects one backend for the job.
-
-| Selected GPUs | Preferred backend |
-| --- | --- |
-| H100 / H200 (SM 9.x) | [FlashAttention-3](https://huggingface.co/kernels-community/flash-attn3/tree/e29f138fc363b396e5d2706c8a5f6fa7d36f41e0) |
-| A100 (SM 8.x) | [FlashAttention-2](https://huggingface.co/kernels-community/flash-attn2/tree/c3f3c93a4a39e3d2cf49c13eac49229bc726ea13) |
-| Other GPUs, mixed backend requirements or unavailable builds | PyTorch SDPA |
-
-The launcher reuses an installed FA2 or caches the matching pinned build from Hugging Face on first use
-(about 990 MiB for FA2 or 770 MiB for FA3 in the default environment). Workers never download kernels.
-For offline use, set `HF_HUB_OFFLINE=1` with a populated cache or point `VTG_FA2_KERNEL_DIR` or `VTG_FA3_KERNEL_DIR` at a snapshot containing `build/`.
-
-Use `--attention sdpa` for the original path or `--attention fa2` / `--attention fa3` to require a local build.
-Failed numerical checks stop training. Check `runs/execution.json` for the selected backend.
-Evaluation defaults to SDPA, including the evaluation stage of `train-eval`. An explicit `--attention` applies to both stages.
+`--attention` accepts `auto`, `sdpa`, `fa2`, and `fa3`. Training defaults to `auto` and evaluation defaults to `sdpa`. With `auto`, A100 prefers `fa2` and H100/H200 prefer `fa3`, with `sdpa` as the fallback. [FlashAttention documentation](https://github.com/Dao-AILab/flash-attention#flashattention-3-beta-release)
 
 The training configuration is in [`configs/model.yaml`](configs/model.yaml). To check a setup before a full run, pass `--smoke-steps 2`. Compiling the training kernels requires `nvcc` and a compatible host compiler.
 
