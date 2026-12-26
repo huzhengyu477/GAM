@@ -68,8 +68,8 @@ def main():
                         help='interval of the rolling recovery checkpoint in seconds (configs/model.yaml: 1800); a shorter one '
                              'limits the work lost by a job that can be preempted at any time. Fixed when a run starts.')
     parser.add_argument('--attention', choices=['sdpa', 'auto', 'fa3', 'fa2'],
-                        help='training defaults to FA3 on Hopper when available, otherwise SDPA. Evaluation defaults '
-                             'to SDPA. An explicit choice applies to both stages (auto: FA3 on H100, FA2 on A100).')
+                        help='training defaults to auto (H100: FA3, A100: FA2, fallback: SDPA). Evaluation defaults '
+                             'to SDPA. An explicit choice applies to both stages.')
     args = parser.parse_args()
     if not re.fullmatch(r'[A-Za-z0-9_.-]+', args.name) or args.name in ('.', '..', 'manifests'):
         parser.error('Use a simple experiment name without path separators')
@@ -184,9 +184,12 @@ def main():
     launch = [sys.executable, '-m', 'torch.distributed.run', '--standalone', '--nnodes=1', f'--nproc_per_node={gpus}']
     common = ['--config', str(config), '--cuda-memory-fraction', str(args.cuda_memory_fraction),
               '--decode-threads', str(threads), '--vision-chunk-frames', str(args.vision_chunk_frames)]
+    eval_attention = args.attention or 'sdpa'
     if args.mode in ['train', 'train-eval']:
-        from vtg.flash_backend import default_training_attention
-        attention = args.attention or default_training_attention(range(gpus), download=True)
+        from vtg.flash_backend import training_attention
+        attention = training_attention(args.attention, range(gpus), download=True)
+        if args.attention == 'auto':
+            eval_attention = attention  # Reuse the job-wide choice, including an SDPA fallback.
         command = launch + [str(CODE / 'train_online.py'), *common, '--attention', attention,
                             '--online-objects', train_objects, '--microbatch', '16',
                             '--token-budget', str(token_budget), '--host-guard-gib', str(guard), '--group-by-object',
@@ -223,7 +226,7 @@ def main():
         for tag, checkpoint in jobs:
             assert checkpoint.is_file(), checkpoint
             output = folder / f'results/{tag}'
-            command = launch + [str(CODE / 'evaluate_online.py'), *common, '--attention', args.attention or 'sdpa',
+            command = launch + [str(CODE / 'evaluate_online.py'), *common, '--attention', eval_attention,
                                 '--checkpoint', str(checkpoint), '--output', str(output),
                                 '--data-manifest', str(folder / 'config/evaluation_manifest.json'), '--microbatch', '16',
                                 '--token-budget', str(args.eval_token_budget), '--datasets', *names]

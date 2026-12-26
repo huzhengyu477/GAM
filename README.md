@@ -105,15 +105,21 @@ The first run prepares the dataset manifest. Predictions and metrics are written
 python scripts/train.py train --name gam_0p8b --gpus 8 --auto-resume
 ```
 
-Training uses FlashAttention-3 (FA3) for language-model full attention when all selected GPUs are Hopper (SM90).
-On first use the launcher caches the matching [pinned build](https://huggingface.co/kernels-community/flash-attn3/tree/e29f138fc363b396e5d2706c8a5f6fa7d36f41e0)
-from Hugging Face (about 770 MiB for the default environment). Workers never download kernels.
-For offline use, set `HF_HUB_OFFLINE=1` with a populated cache or point `VTG_FA3_KERNEL_DIR` at a snapshot containing `build/`.
+Training defaults to `--attention auto` for language-model full attention. The launcher selects one backend for the job.
 
-Other GPUs and unavailable builds use PyTorch SDPA. Pass `--attention sdpa` to keep the original training path
-or `--attention fa3` to require a local build. Failed numerical checks stop training. Check `runs/execution.json`
-for the selected backend. Evaluation defaults to SDPA, including the evaluation stage of `train-eval`.
-An explicit `--attention` applies to both stages.
+| Selected GPUs | Preferred backend |
+| --- | --- |
+| H100 / H200 (SM 9.x) | [FlashAttention-3](https://huggingface.co/kernels-community/flash-attn3/tree/e29f138fc363b396e5d2706c8a5f6fa7d36f41e0) |
+| A100 (SM 8.x) | [FlashAttention-2](https://huggingface.co/kernels-community/flash-attn2/tree/c3f3c93a4a39e3d2cf49c13eac49229bc726ea13) |
+| Other GPUs, mixed backend requirements or unavailable builds | PyTorch SDPA |
+
+The launcher reuses an installed FA2 or caches the matching pinned build from Hugging Face on first use
+(about 990 MiB for FA2 or 770 MiB for FA3 in the default environment). Workers never download kernels.
+For offline use, set `HF_HUB_OFFLINE=1` with a populated cache or point `VTG_FA2_KERNEL_DIR` or `VTG_FA3_KERNEL_DIR` at a snapshot containing `build/`.
+
+Use `--attention sdpa` for the original path or `--attention fa2` / `--attention fa3` to require a local build.
+Failed numerical checks stop training. Check `runs/execution.json` for the selected backend.
+Evaluation defaults to SDPA, including the evaluation stage of `train-eval`. An explicit `--attention` applies to both stages.
 
 The training configuration is in [`configs/model.yaml`](configs/model.yaml). To check a setup before a full run, pass `--smoke-steps 2`. Compiling the training kernels requires `nvcc` and a compatible host compiler.
 

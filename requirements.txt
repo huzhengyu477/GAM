@@ -10,6 +10,7 @@ PyYAML==6.0.3
 flash-linear-attention==0.5.1
 fla-core==0.5.1
 tilelang==0.1.12
+# Training in auto mode uses the Hub to cache the matching pinned FA2 or FA3 build.
 huggingface-hub==1.23.0
 decord==0.6.0
 av==17.1.0
