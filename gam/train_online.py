@@ -221,8 +221,8 @@ def main():
     p.add_argument("--max-decode-failures", type=int, default=200)
     p.add_argument("--log-every", type=int)
     p.add_argument("--owner-id", help="set by scripts/train.py: enables heartbeat and hand-over (run_ownership.py)")
-    p.add_argument("--attention", default="sdpa", choices=["sdpa", "auto", "fa3", "fa2"],
-                   help="kernel of the LM full-attention layers: sdpa = original; auto = FA3 on H100, FA2 on A100")
+    p.add_argument("--attention", choices=["sdpa", "auto", "fa3", "fa2"],
+                   help="default: cached FA3 on Hopper, SDPA otherwise; auto: FA3 on H100, FA2 on A100")
     a = p.parse_args()
 
     rank = int(os.environ.get("RANK", "0"))
@@ -326,7 +326,8 @@ def main():
     if rank == 0:
         record_initial_state(model, out)
     model = model.to(device).train()
-    attention_report = flash_backend.install(a.attention, device, model, logging.getLogger())
+    attention = a.attention or flash_backend.default_training_attention([device])
+    attention_report = flash_backend.install(attention, device, model, logging.getLogger())
     encoder = OnlineVisionEncoder(model.backbone.model.visual, video_processor, device, a.vision_chunk_frames)
 
     schedule_epochs = a.schedule_epochs or epochs
